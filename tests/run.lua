@@ -1,0 +1,97 @@
+-- Run from the project root: nvim --clean --headless -l tests/run.lua
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local api, check = require("dictation.api"), require("dictation.check")
+
+local failed = 0
+local function eq(name, got, want)
+  if vim.deep_equal(got, want) then
+    print("ok    " .. name)
+  else
+    failed = failed + 1
+    print(("FAIL  %s\n  got  %s\n  want %s"):format(name, vim.inspect(got), vim.inspect(want)))
+  end
+end
+
+local function shown(result)
+  return table.concat(
+    vim.tbl_map(function(s)
+      return s.ok and s.text or check.mask(s.text)
+    end, result.slots),
+    " "
+  )
+end
+
+local cat = { { "She is", "She's" }, { "feeding" }, { "the" }, { "old" }, { "cat." } }
+eq("exact", check.words(cat, "She is feeding the old cat.").ok, true)
+eq("alternative, case, punctuation", check.words(cat, "she’s feeding, THE old cat").ok, true)
+eq("empty", check.words(cat, "").ok, false)
+local r = check.words(cat, "she is feeding old cat")
+eq("missing word: not ok", r.ok, false)
+eq("missing word: rest stays right", shown(r), "She is feeding ••• old cat.")
+eq("missing word: nothing typed is wrong", r.errors, {})
+r = check.words(cat, "she is feeding the odd cat")
+eq("wrong word", shown(r), "She is feeding the ••• cat.")
+eq("wrong word position", r.errors, { { from = 19, to = 22 } })
+r = check.words(cat, "she is feeding the very old cat")
+eq("extra word", { r.ok, shown(r), r.errors }, { false, "She is feeding the old cat.", { { from = 19, to = 23 } } })
+eq("hyphen typed as space", check.words({ { "26th", "twenty-sixth" } }, "twenty sixth").ok, true)
+eq("hyphen typed as hyphen", check.words({ { "26th", "twenty-sixth" } }, "twenty-sixth").ok, true)
+eq("lone dash is free", check.words({ { "yes" }, { "-" }, { "no" } }, "yes no").ok, true)
+eq("accents", check.words({ { "café" } }, "cafe").ok, true)
+eq("longer alternative", check.words({ { "am", "I am" }, { "here" } }, "I am here").ok, true)
+
+local phone = { { "(555)" }, { "010-9999" } }
+eq("characters", check.characters(phone, "5550109999").ok, true)
+r = check.characters(phone, "555 018")
+eq("characters: prefix", { r.slots[1].text, check.mask(r.slots[2].text) }, { "(555) 01", "•-••••" })
+eq("characters: error", r.errors, { { from = 6, to = 7 } })
+eq("characters: empty", check.characters(phone, "").errors, {})
+
+local function page(body, globals)
+  return body .. "<script>window.appGlobals = " .. vim.json.encode(globals) .. ";</script>"
+end
+local globals = {
+  lessonId = 7,
+  lessonName = "Test",
+  youtubeVideoId = "abc_-1",
+  challenges = {
+    { content = "Hi.", solution = { { "Hi." } }, audioSrc = "https://x.test/1.mp3", hint = vim.NIL },
+    { content = "Yo.", solution = { { "Yo." } }, audioSrc = vim.NIL, timeStart = 1.5, timeEnd = 2 },
+  },
+}
+local lesson = assert(api.parse_lesson(page('<div id="app-dictation">', globals)))
+eq("lesson: mp3", lesson.challenges[1].audio, { url = "https://x.test/1.mp3" })
+eq("lesson: video", lesson.challenges[2].audio, { url = "ytdl://abc_-1", start = 1.5, stop = 2 })
+local gated = { api.parse_lesson(page("You must <strong>upgrade</strong> your account", globals)) }
+eq("lesson: gated lessons stay closed", gated, { nil, "gated" })
+local function item(id, star)
+  local link = '<a href="/exercises/t/%s.%d/listen-and-type"> <span class="x">L%d</span></a> <small>3 parts</small>'
+  return (star and '<i title="Completions: ' .. star .. '"></i>' or "") .. link:format("l", id, id)
+end
+local function completions(html)
+  return vim.tbl_map(function(l)
+    return l.completions or "none"
+  end, api.parse_lessons(html))
+end
+eq("list: completions", completions(item(1, 1) .. item(2, 0) .. item(3, 12)), { 1, 0, 12 })
+eq("list: guest", completions(item(1) .. item(2)), { "none", "none" })
+eq("list: star belongs to the next link", completions(item(1) .. item(2, 4)), { "none", 4 })
+eq(
+  "lesson: no sentences",
+  { api.parse_lesson(page('<div id="app-dictation">', { lessonId = 1 })) },
+  { nil, "no_sentences", { lessonId = 1 } }
+)
+eq("position", api.parse_position('{"completedChallengeIndex":4,"userId":42}'), 5)
+eq("position: none yet", api.parse_position('{"completedChallengeIndex":-1,"userId":42}'), 0)
+eq("position: guest", api.parse_position('{"completedChallengeIndex":-1,"userId":null}'), nil)
+eq("signed in: number", api.signed_in('{"lessonId":1,"userId":42,"userSsoId":null}'), true)
+eq("signed in: string", api.signed_in('{"userId":"42"}'), true)
+eq("signed in: guest", api.signed_in('{"userId":null}'), false)
+eq("signed in: unknown page", api.signed_in("<html>"), false)
+eq("cookie: header", api.parse_cookie(" Cookie: a=1; b=x=y\r\n"), "a=1; b=x=y")
+eq("cookie: value only", api.parse_cookie("a=1"), "a=1")
+eq("cookie: something else", api.parse_cookie("hello world"), nil)
+eq("plain", api.plain("<p>It&#039;s&nbsp;<b>ok</b></p>\n<p>a &amp; b</p>"), "It's ok\na & b")
+
+print(failed == 0 and "all passed" or failed .. " failed")
+os.exit(failed == 0 and 0 or 1)
