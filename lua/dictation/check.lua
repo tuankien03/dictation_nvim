@@ -57,15 +57,15 @@ function M.words(solution, answer)
     alts[i] = vim.tbl_map(alternative, options)
   end
 
-  -- Calls `found` with the number of typed words, ending at j, that fit slot i.
+  -- Calls `found` with the number of typed words, from j on, that fit slot i.
   local function match(i, j, found)
     for _, alt in ipairs(alts[i]) do
       if alt.norm == "" then
         found(0) -- only punctuation: nothing to type
       end
-      for n = math.max(alt.min, 1), math.min(alt.max, j) do
+      for n = math.max(alt.min, 1), math.min(alt.max, #typed - j + 1) do
         local joined = ""
-        for k = j - n + 1, j do
+        for k = j, j + n - 1 do
           joined = joined .. typed[k].norm
         end
         if joined == alt.norm then
@@ -75,49 +75,56 @@ function M.words(solution, answer)
     end
   end
 
-  -- cost[i][j]: fewest edits turning the first j typed words into the first i slots.
+  -- cost[i][j]: cheapest way to turn the typed words from j on into the slots from
+  -- i on. Fewest edits come first, then most matches. It is built from the end so
+  -- that it can be followed from the start: of equal ways, the one that matches the
+  -- earliest words wins, which is what someone who typed half a sentence expects.
+  local EDIT, MATCH = 10000, -1
   local cost, step = {}, {}
-  for i = 0, #slots do
+  for i = #slots + 1, 1, -1 do
     cost[i], step[i] = {}, {}
-    for j = 0, #typed do
+    for j = #typed + 1, 1, -1 do
       local best, how = math.huge, nil
       local function try(value, action)
         if value < best then
           best, how = value, action
         end
       end
-      if i == 0 and j == 0 then
+      if i > #slots and j > #typed then
         best = 0
       end
-      if i > 0 then
+      if i <= #slots then
         match(i, j, function(n)
-          try(cost[i - 1][j - n], { 1, n, true })
+          try(cost[i + 1][j + n] + MATCH, { 1, n, true })
         end)
-        if j > 0 then
-          try(cost[i - 1][j - 1] + 1, { 1, 1 })
+        if j <= #typed then
+          try(cost[i + 1][j + 1] + EDIT, { 1, 1 })
         end
-        try(cost[i - 1][j] + 1, { 1, 0 })
+        try(cost[i + 1][j] + EDIT, { 1, 0 })
       end
-      if j > 0 then
-        try(cost[i][j - 1] + 1, { 0, 1 })
+      if j <= #typed then
+        try(cost[i][j + 1] + EDIT, { 0, 1 })
       end
       cost[i][j], step[i][j] = best, how
     end
   end
 
-  local errors = {}
-  local i, j = #slots, #typed
-  while i > 0 or j > 0 do
+  local ok, errors = true, {}
+  local i, j = 1, 1
+  while i <= #slots or j <= #typed do
     local s = step[i][j]
     if s[3] then
       slots[i].ok = true
-    elseif s[2] == 1 then
-      table.insert(errors, 1, { from = typed[j].from, to = typed[j].to })
+    else
+      ok = false
+      if s[2] == 1 then
+        errors[#errors + 1] = { from = typed[j].from, to = typed[j].to }
+      end
     end
-    i, j = i - s[1], j - s[2]
+    i, j = i + s[1], j + s[2]
   end
 
-  return { ok = cost[#slots][#typed] == 0, slots = slots, errors = errors }
+  return { ok = ok, slots = slots, errors = errors }
 end
 
 --- Spelling and number lessons: compare characters and ignore spacing.
