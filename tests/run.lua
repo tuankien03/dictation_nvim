@@ -40,6 +40,22 @@ eq("lone dash is free", check.words({ { "yes" }, { "-" }, { "no" } }, "yes no").
 eq("accents", check.words({ { "café" } }, "cafe").ok, true)
 eq("longer alternative", check.words({ { "am", "I am" }, { "here" } }, "I am here").ok, true)
 
+local bucket = vim.tbl_map(function(word)
+  return { word }
+end, vim.split("I put a bucket under a cow.", " "))
+eq(
+  "half a sentence: first of equal words",
+  shown(check.words(bucket, "i put a")),
+  "I put a •••••• ••••• • •••."
+)
+eq(
+  "half a sentence: typo",
+  shown(check.words(bucket, "i put a bukcet")),
+  "I put a •••••• ••••• • •••."
+)
+eq("both equal words", shown(check.words(bucket, "i put a under a cow")), "I put a •••••• under a cow.")
+eq("match beats replacing", shown(check.words({ { "a" }, { "cow" } }, "um a")), "a •••")
+
 local phone = { { "(555)" }, { "010-9999" } }
 eq("characters", check.characters(phone, "5550109999").ok, true)
 r = check.characters(phone, "555 018")
@@ -76,6 +92,17 @@ end
 eq("list: completions", completions(item(1, 1) .. item(2, 0) .. item(3, 12)), { 1, 0, 12 })
 eq("list: guest", completions(item(1) .. item(2)), { "none", "none" })
 eq("list: star belongs to the next link", completions(item(1) .. item(2, 4)), { "none", 4 })
+local started = vim.uv.hrtime()
+api.parse_lessons((" "):rep(50000) .. item(1))
+eq("list: a long page without stars is quick", vim.uv.hrtime() - started < 5e8, true)
+local badge = '<span class=" fs-4" title="PRO lesson">💎</span>'
+eq(
+  "list: PRO badge belongs to the link before it",
+  vim.tbl_map(function(l)
+    return l.pro
+  end, api.parse_lessons(item(1) .. item(2, 0) .. badge .. item(3, 1) .. item(4) .. badge)),
+  { false, true, false, true }
+)
 eq(
   "lesson: no sentences",
   { api.parse_lesson(page('<div id="app-dictation">', { lessonId = 1 })) },

@@ -61,7 +61,8 @@ function M.parse_lessons(html)
       local after = html:find('href="/exercises/', stop, true) or #html
       local details = html:sub(stop, after)
       -- Logged in, each link follows a star titled with how often it was completed.
-      local completions = html:sub(previous, pos):match('.*title="Completions: (%d+)"')
+      -- The ^ matters: without it, a miss is retried from every character.
+      local completions = html:sub(previous, pos):match('^.*title="Completions: (%d+)"')
       lessons[#lessons + 1] = {
         path = path,
         name = M.plain(name),
@@ -69,6 +70,7 @@ function M.parse_lessons(html)
         parts = tonumber(details:match("(%d+) parts?")),
         level = details:match("Vocab level:%s*(%w+)"),
         completions = tonumber(completions),
+        pro = details:find('title="PRO lesson"', 1, true) ~= nil,
       }
     end
     previous = stop
@@ -180,7 +182,7 @@ local function fetch(path, cb, cookie)
 end
 
 local function cache_key(path)
-  return "v3:" .. path -- raise when the stored fields change
+  return "v4:" .. path -- raise when the stored fields change
 end
 
 local function list(path, ttl, parse, cb)

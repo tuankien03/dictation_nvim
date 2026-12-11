@@ -57,6 +57,9 @@ Type what you hear and press `<CR>`:
 Upper and lower case, punctuation and accents do not matter. Other spellings that the site
 accepts, such as "she's" for "she is", are accepted here too.
 
+In the list of lessons, `✓` means completed, `…` means started, and `[PRO]` means the lesson
+needs an upgraded account on the website.
+
 Your progress is saved. `:Dictation continue` takes you back to the last lesson.
 
 ## Keys
@@ -82,7 +85,7 @@ in both windows.
 | --------------------------------------------------- | ----------------------------------------------------- |
 | `:Dictation` or `:Dictation topics`                 | Choose a topic and a lesson                           |
 | `:Dictation continue`                               | Open the last lesson                                  |
-| `:Dictation random`                                 | Choose a topic and open a random lesson from it       |
+| `:Dictation random`                                 | Choose a topic and open a random free lesson from it  |
 | `:Dictation goto {n}`                               | Go to sentence `n`                                    |
 | `:Dictation speed [{x}]`                            | Show the speed, or set it during a lesson (0.5 to 2)  |
 | `:Dictation browser`                                | Open the lesson on the website                        |

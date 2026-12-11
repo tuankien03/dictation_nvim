@@ -31,7 +31,8 @@ local function pick_lesson(topic)
         details[#details + 1] = lesson.parts and lesson.parts .. " parts"
         details[#details + 1] = lesson.section
         details[#details + 1] = times > 1 and "done " .. times .. " times" or nil
-        return ("%s %s  (%s)"):format(mark, lesson.name, table.concat(details, " · "))
+        local pro = lesson.pro and "  [PRO]" or ""
+        return ("%s %s%s  (%s)"):format(mark, lesson.name, pro, table.concat(details, " · "))
       end,
     }, function(lesson)
       if lesson then
@@ -80,6 +81,11 @@ local commands = {
         if not lessons then
           return fail(err)
         end
+        -- PRO lessons need an upgraded account, so most users could not open them.
+        local free = vim.tbl_filter(function(lesson)
+          return not lesson.pro
+        end, lessons)
+        lessons = #free > 0 and free or lessons
         session.open(lessons[math.random(#lessons)].path)
       end)
     end)
