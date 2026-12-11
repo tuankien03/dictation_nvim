@@ -120,5 +120,37 @@ eq("cookie: value only", api.parse_cookie("a=1"), "a=1")
 eq("cookie: something else", api.parse_cookie("hello world"), nil)
 eq("plain", api.plain("<p>It&#039;s&nbsp;<b>ok</b></p>\n<p>a &amp; b</p>"), "It's ok\na & b")
 
+-- Sending progress, with the site and the files on disk replaced by tables.
+local store, sync = require("dictation.store"), require("dictation.sync")
+local pending, requests, site = {}, {}, 0
+store.cookie = function()
+  return "a=1"
+end
+store.pending = function()
+  return vim.deepcopy(pending)
+end
+store.update_pending = function(change)
+  change(pending)
+end
+store.cache_delete = function() end
+vim.system = function(cmd, _, cb)
+  requests[#requests + 1] = cmd[#cmd]:match("^https://[^/]+(.*)")
+  cb({ code = 0, stderr = "", stdout = ('{"completedChallengeIndex":%d,"userId":42}'):format(site - 1) })
+end
+local function sent(position)
+  requests = {}
+  sync.save("/exercises/t/l.1/listen-and-type", { id = 100 + position, position = position, total = 3 })
+  vim.wait(1000, function()
+    return next(pending) == nil
+  end, 5)
+  return requests
+end
+local lesson_page = "/exercises/t/l.1/listen-and-type"
+eq("sync: checks the position first", sent(2), { lesson_page, "/api/user/save-challenge/102?complete=0" })
+eq("sync: the last sentence completes the lesson", sent(3), { "/api/user/save-challenge/103?complete=1" })
+site = 3
+sync.set_verified(lesson_page, false)
+eq("sync: never moves the site back", sent(2), { lesson_page })
+
 print(failed == 0 and "all passed" or failed .. " failed")
 os.exit(failed == 0 and 0 or 1)

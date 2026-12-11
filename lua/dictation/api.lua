@@ -285,8 +285,10 @@ function M.position(path, cb)
 end
 
 --- Set the position in a lesson to this sentence. See sync.lua before calling it.
-function M.save_challenge(id, cb)
-  fetch(("/api/user/save-challenge/%d"):format(id), function(text, err)
+---@param complete boolean whether it is the last one. The site reports success but
+--- does not save the last sentence, nor count the lesson, without being told.
+function M.save_challenge(id, complete, cb)
+  fetch(("/api/user/save-challenge/%d?complete=%d"):format(id, complete and 1 or 0), function(text, err)
     if err then
       cb(err:find("error: 40[13]") and expired or err)
     else

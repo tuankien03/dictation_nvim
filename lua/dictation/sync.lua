@@ -60,7 +60,7 @@ local function run()
   end
 
   local function send()
-    api.save_challenge(item.id, function(err)
+    api.save_challenge(item.id, item.position == item.total, function(err)
       if err then
         return failed(err)
       end
