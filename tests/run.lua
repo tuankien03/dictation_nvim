@@ -123,8 +123,9 @@ eq("plain", api.plain("<p>It&#039;s&nbsp;<b>ok</b></p>\n<p>a &amp; b</p>"), "It'
 -- Sending progress, with the site and the files on disk replaced by tables.
 local store, sync = require("dictation.store"), require("dictation.sync")
 local pending, requests, site = {}, {}, 0
+local cookie = "a=1"
 store.cookie = function()
-  return "a=1"
+  return cookie
 end
 store.pending = function()
   return vim.deepcopy(pending)
@@ -135,6 +136,10 @@ end
 store.cache_delete = function() end
 vim.system = function(cmd, _, cb)
   requests[#requests + 1] = cmd[#cmd]:match("^https://[^/]+(.*)")
+  if vim.tbl_contains(cmd, "--data") then
+    requests[#requests] = "POST " .. requests[#requests]
+    return cb({ code = 0, stderr = "", stdout = '{"timeSpentToday":" 5 minutes\\n"}' })
+  end
   cb({ code = 0, stderr = "", stdout = ('{"completedChallengeIndex":%d,"userId":42}'):format(site - 1) })
 end
 local function sent(position)
@@ -151,6 +156,27 @@ eq("sync: the last sentence completes the lesson", sent(3), { "/api/user/save-ch
 site = 3
 sync.set_verified(lesson_page, false)
 eq("sync: never moves the site back", sent(2), { lesson_page })
+
+requests, cookie = {}, nil
+sync.active()
+eq("study time: nothing sent for guests", requests, {})
+cookie = "a=1"
+local real_time, clock = os.time, os.time()
+os.time = function()
+  return clock
+end
+sync.active()
+clock = clock + 39
+sync.active()
+eq("study time: at most once every 40 seconds", requests, { "POST /api/user/update-progress" })
+vim.wait(1000, function()
+  return sync.today ~= nil
+end, 5)
+eq("study time: today", sync.today, "5 minutes")
+clock = clock + 1
+sync.active()
+eq("study time: sent again after 40 seconds", #requests, 2)
+os.time = real_time
 
 print(failed == 0 and "all passed" or failed .. " failed")
 os.exit(failed == 0 and 0 or 1)

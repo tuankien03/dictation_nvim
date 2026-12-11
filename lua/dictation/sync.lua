@@ -16,6 +16,33 @@ local waiting = {} -- callbacks for when the queue is empty or stuck
 
 M.on_change = function() end
 
+-- Study time -----------------------------------------------------------------
+
+M.today = nil ---@type string? study time today, as last told by the site
+
+local active_at = 0
+
+--- Call whenever the user does something in a lesson. The site works out the study
+--- time from these calls; like its own page, send at most one every 40 seconds.
+--- A failed one is not kept for later: the site counts time as it happens.
+function M.active()
+  local now = os.time()
+  if now - active_at < 40 or not store.cookie() then
+    return
+  end
+  active_at = now
+  api.update_progress(function(today)
+    if not today then
+      active_at = now - 35 -- try again soon
+    elseif today ~= M.today then
+      M.today = today
+      M.on_change()
+    end
+  end)
+end
+
+-- Position in a lesson --------------------------------------------------------
+
 local function finish(err)
   busy = false
   local callbacks = waiting

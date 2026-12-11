@@ -76,6 +76,11 @@ local function build_lines()
     lines[#lines + 1] = { ... }
   end
 
+  local web = ""
+  if store.cookie() then
+    web = (sync.is_pending(S.path) and "  ·  web: waiting" or "  ·  web: ok")
+      .. (sync.today and "  ·  " .. sync.today .. " today" or "")
+  end
   local width = 24
   local count = vim.tbl_count(S.done)
   local filled = math.floor(width * count / total)
@@ -85,7 +90,7 @@ local function build_lines()
     { ("━"):rep(filled), "DictationBar" },
     { ("━"):rep(width - filled), "DictationMuted" },
     { ("  %d done  ·  %.2fx"):format(count, player.speed()), "DictationMuted" },
-    { store.cookie() and (sync.is_pending(S.path) and "  ·  web: waiting" or "  ·  web: ok") or "", "DictationMuted" }
+    { web, "DictationMuted" }
   )
   add()
 
@@ -196,6 +201,7 @@ local function show(index)
   cursor_to_end()
   save()
   render()
+  sync.active()
   if config.options.autoplay then
     M.replay()
   end
@@ -209,6 +215,7 @@ local function action(fn)
       vim.notify("Dictation: no lesson is open", vim.log.levels.WARN)
       return
     end
+    sync.active()
     return fn(...)
   end
 end

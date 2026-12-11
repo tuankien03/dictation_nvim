@@ -132,6 +132,10 @@ During a lesson, the top of the screen shows `web: ok`, or `web: waiting` if som
 been sent. Unsent progress is kept and sent later, for example when you open another lesson or
 run `:Dictation sync`.
 
+The plugin also reports that you are practising, at most once every 40 seconds and only when
+you do something in a lesson, so that the website can count your active time. The total for
+today is shown next to `web: ok`. Time spent offline is not added later.
+
 ## Configuration
 
 These are the defaults. You only need to set what you want to change.

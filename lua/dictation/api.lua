@@ -1,6 +1,6 @@
 -- Reads dailydictation.com's pages. Two things are only in its /api/, which
 -- robots.txt closes to crawlers: the sentences of newer lesson pages and saving
--- progress. Call those only for a lesson the user opened, never in bulk.
+-- progress and study time. Call those only for a lesson the user opened, never in bulk.
 local config = require("dictation.config")
 local store = require("dictation.store")
 
@@ -162,13 +162,17 @@ function M.parse_cookie(text)
 end
 
 ---@param cookie string|false|nil defaults to the saved one; false for none
-local function fetch(path, cb, cookie)
+---@param post boolean? send an empty POST instead of a GET
+local function fetch(path, cb, cookie, post)
   -- Passed on stdin so the cookie never shows up in the process list.
   if cookie == nil then
     cookie = store.cookie()
   end
   local stdin = cookie and ('header = "Cookie: %s"\n'):format(cookie:gsub('[\\"]', "\\%0")) or ""
   local cmd = { "curl", "-sSL", "--fail", "--compressed", "--max-time", "30", "--proto", "=https", "--config", "-" }
+  if post then
+    vim.list_extend(cmd, { "--data", "" })
+  end
   cmd[#cmd + 1] = config.options.base_url .. path
   vim.system(cmd, { stdin = stdin, text = true }, function(out)
     vim.schedule(function()
@@ -296,6 +300,16 @@ function M.save_challenge(id, complete, cb)
       cb(not decode(text) and expired or nil)
     end
   end)
+end
+
+--- Tell the site that the user is practising now. See sync.lua before calling it.
+---@param cb fun(today: string?) study time today as the site words it, nil if it failed
+function M.update_progress(cb)
+  fetch("/api/user/update-progress", function(text)
+    local data = text and decode(text)
+    local today = data and data.timeSpentToday
+    cb(today and M.plain(tostring(today)))
+  end, nil, true)
 end
 
 --- Ask the site whether it accepts a cookie. There is no page just for this, but
