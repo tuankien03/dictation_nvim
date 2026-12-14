@@ -51,15 +51,25 @@ function M.words(solution, answer)
     end
   end
 
-  local slots, alts = {}, {}
-  for i, options in ipairs(solution) do
-    slots[i] = { text = options[1], ok = false }
-    alts[i] = vim.tbl_map(alternative, options)
+  -- One slot per word. A part of the solution may hold several words ("we are",
+  -- or "we're"): its words are also checked one by one, so that typing half of it
+  -- is half right, and `whole[i]` matches it all at once with any of its options.
+  local slots, alts, whole = {}, {}, {}
+  for _, options in ipairs(solution) do
+    local words = vim.split(vim.trim(options[1]), "%s+")
+    local first = #slots + 1
+    if #words > 1 then
+      whole[first] = { alts = vim.tbl_map(alternative, options), count = #words }
+    end
+    for _, word in ipairs(words) do
+      slots[#slots + 1] = { text = word, ok = false }
+      alts[#slots] = #words > 1 and { alternative(word) } or vim.tbl_map(alternative, options)
+    end
   end
 
-  -- Calls `found` with the number of typed words, from j on, that fit slot i.
-  local function match(i, j, found)
-    for _, alt in ipairs(alts[i]) do
+  -- Calls `found(n)` for each number of typed words, from j on, that fit one of `list`.
+  local function fit(list, j, found)
+    for _, alt in ipairs(list) do
       if alt.norm == "" then
         found(0) -- only punctuation: nothing to type
       end
@@ -72,6 +82,18 @@ function M.words(solution, answer)
           found(n)
         end
       end
+    end
+  end
+
+  -- Calls `found(n, count)` when n typed words, from j on, fit `count` slots from i on.
+  local function match(i, j, found)
+    fit(alts[i], j, function(n)
+      found(n, 1)
+    end)
+    if whole[i] then
+      fit(whole[i].alts, j, function(n)
+        found(n, whole[i].count)
+      end)
     end
   end
 
@@ -94,8 +116,8 @@ function M.words(solution, answer)
         best = 0
       end
       if i <= #slots then
-        match(i, j, function(n)
-          try(cost[i + 1][j + n] + MATCH, { 1, n, true })
+        match(i, j, function(n, count)
+          try(cost[i + count][j + n] + MATCH * count, { count, n, true })
         end)
         if j <= #typed then
           try(cost[i + 1][j + 1] + EDIT, { 1, 1 })
@@ -114,7 +136,9 @@ function M.words(solution, answer)
   while i <= #slots or j <= #typed do
     local s = step[i][j]
     if s[3] then
-      slots[i].ok = true
+      for k = i, i + s[1] - 1 do
+        slots[k].ok = true
+      end
     else
       ok = false
       if s[2] == 1 then

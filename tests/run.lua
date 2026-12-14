@@ -55,6 +55,20 @@ eq(
 )
 eq("both equal words", shown(check.words(bucket, "i put a under a cow")), "I put a •••••• under a cow.")
 eq("match beats replacing", shown(check.words({ { "a" }, { "cow" } }, "um a")), "a •••")
+local thanks = { { "that" }, { "we are", "we're" }, { "lucky." } }
+r = check.words(thanks, "that we all")
+eq(
+  "words of one part: half right",
+  { shown(r), r.errors },
+  { "that we ••• •••••.", { { from = 8, to = 11 } } }
+)
+eq("words of one part: either option", check.words(thanks, "that we're lucky").ok, true)
+eq("words of one part: in full", check.words(thanks, "That we are lucky.").ok, true)
+eq(
+  "words of one part: half of the other option",
+  shown(check.words(thanks, "that we lucky")),
+  "that we ••• lucky."
+)
 
 local phone = { { "(555)" }, { "010-9999" } }
 eq("characters", check.characters(phone, "5550109999").ok, true)
