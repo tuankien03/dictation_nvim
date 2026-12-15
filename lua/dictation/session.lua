@@ -76,10 +76,11 @@ local function build_lines()
     lines[#lines + 1] = { ... }
   end
 
-  local web = ""
+  local goal, today = config.options.daily_goal, store.today()
+  local status = { goal and ("Today: %d/%d sentences"):format(today, goal) or ("Today: %d sentences"):format(today) }
   if store.cookie() then
-    web = (sync.is_pending(S.path) and "  ·  web: waiting" or "  ·  web: ok")
-      .. (sync.today and "  ·  " .. sync.today .. " today" or "")
+    status[#status + 1] = sync.today
+    status[#status + 1] = sync.is_pending(S.path) and "web: waiting" or "web: ok"
   end
   local width = 24
   local count = vim.tbl_count(S.done)
@@ -89,8 +90,11 @@ local function build_lines()
     { ("Sentence %d/%d  "):format(S.index, total) },
     { ("━"):rep(filled), "DictationBar" },
     { ("━"):rep(width - filled), "DictationMuted" },
-    { ("  %d done  ·  %.2fx"):format(count, player.speed()), "DictationMuted" },
-    { web, "DictationMuted" }
+    { ("  %d done  ·  %.2fx"):format(count, player.speed()), "DictationMuted" }
+  )
+  add(
+    { table.concat(status, "  ·  "), goal and today >= goal and "DictationOk" or "DictationMuted" },
+    { goal and today >= goal and "  ✓" or "", "DictationOk" }
   )
   add()
 
@@ -253,6 +257,13 @@ M.check = action(function()
   grade()
   if S.result.ok then
     S.passed = true
+    -- Counted once per sentence, also when a finished lesson is practised again.
+    if not S.done[tostring(S.index)] then
+      local today, goal = store.add_today(), config.options.daily_goal
+      if goal and today == goal then
+        vim.notify(("Dictation: %d sentences today. Goal reached!"):format(goal))
+      end
+    end
     S.done[tostring(S.index)] = true
     S.finished = S.finished or vim.tbl_count(S.done) == #S.lesson.challenges
     save()

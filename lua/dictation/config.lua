@@ -5,6 +5,7 @@ M.defaults = {
   speed = 1.0,
   autoplay = true, -- play each sentence as soon as it is shown
   input_height = 4,
+  daily_goal = nil, -- sentences a day, e.g. 150: shows 37/150 and tells you when it is reached
   mpv = "mpv",
   mpv_args = {}, -- extra arguments, e.g. { "--volume=80" }
   -- Lists show what you completed on the website, so they expire sooner once logged in.

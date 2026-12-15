@@ -89,6 +89,23 @@ function M.save_lesson(path, lesson)
   write(progress_path(), vim.json.encode(progress))
 end
 
+--- Sentences done today, by the local date.
+function M.today()
+  local today = M.progress().today
+  return today and today.date == os.date("%Y-%m-%d") and today.count or 0
+end
+
+--- Count one more sentence done today and return the new total.
+function M.add_today()
+  local progress, date = M.progress(), os.date("%Y-%m-%d")
+  if not progress.today or progress.today.date ~= date then
+    progress.today = { date = date, count = 0 }
+  end
+  progress.today.count = progress.today.count + 1
+  write(progress_path(), vim.json.encode(progress))
+  return progress.today.count
+end
+
 -- Progress still to be sent to the website, by lesson ------------------------
 
 local function pending_path()

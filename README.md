@@ -9,6 +9,7 @@ This is an unofficial plugin, not affiliated with dailydictation.com. The idea c
 ```text
 An Example Lesson
 Sentence 3/12  ━━━━━━━━━━━━━━━━━━━━━━━━  2 done  ·  1.00x
+Today: 37 sentences
 
 She is feeding the ••• cat.
 
@@ -128,13 +129,17 @@ only the sentences you have done in a row from the first one. If you skip senten
 website stays at 2 until you do it. The plugin checks the website first, so that it does not
 move your position back.
 
+The top of the screen also shows how many sentences you have done today, by your computer's
+date. Each sentence counts once, also when you practise a finished lesson again. Set
+`daily_goal` to see how far you are from your goal.
+
 During a lesson, the top of the screen shows `web: ok`, or `web: waiting` if something has not
 been sent. Unsent progress is kept and sent later, for example when you open another lesson or
 run `:Dictation sync`.
 
 The plugin also reports that you are practising, at most once every 40 seconds and only when
 you do something in a lesson, so that the website can count your active time. The total for
-today is shown next to `web: ok`. Time spent offline is not added later.
+today is shown at the top, next to the number of sentences. Time spent offline is not added later.
 
 ## Configuration
 
@@ -145,6 +150,7 @@ opts = {
   speed = 1.0,
   autoplay = true, -- play each sentence as soon as it is shown
   input_height = 4, -- height of the answer window
+  daily_goal = nil, -- sentences a day, e.g. 150: shows 37/150 and tells you when it is reached
   mpv = "mpv",
   mpv_args = {}, -- extra arguments, e.g. { "--volume=80" }
   -- How long lists and lessons are cached, in seconds.
